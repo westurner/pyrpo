@@ -93,7 +93,7 @@ Generate a pip report::
 
     pyrpo -r pip
 
-Generate a status report::
+Show the path, last commit, and status of each repository::
 
     pyrpo -r status
 

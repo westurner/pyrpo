@@ -610,10 +610,10 @@ class Repository(object):
     def status_report(self):
         """
         Yields:
-            str: sh_report, last_commit, and repository status output
+            str: repository path, last commit, and status output
         """
         yield '######'
-        yield next(self.sh_report())
+        yield self.fpath
         yield self.last_commit
         yield self.status
         yield ""

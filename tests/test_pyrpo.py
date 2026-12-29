@@ -2,7 +2,7 @@
 import os
 import unittest
 
-from pyrpo.pyrpo import main, itersplit, BzrRepository
+from pyrpo.pyrpo import main, itersplit, BzrRepository, GitRepository
 
 THISDIR = os.path.join(os.path.dirname(__file__))
 REPODIR = os.path.join(THISDIR, '../..')
@@ -23,6 +23,17 @@ class TestPyrpoCLI(unittest.TestCase):
 
     def test_cli_scan_report_status(self):
         retcode = main(['-s', REPODIR, '-r', 'status'])
+
+    def test_status_report_identifies_repository(self):
+        class LocalRepo(GitRepository):
+            remote_url = ''
+            last_commit = 'latest commit'
+            status = ' M README.rst'
+
+        repo = LocalRepo('project with spaces')
+        lines = list(repo.status_report())
+        self.assertEqual(lines[1:4],
+                         [repo.fpath, repo.last_commit, repo.status])
 
     def test_cli_scan_report_status_verbose(self):
         retcode = main(['-s', REPODIR, '-r', 'status', '-v'])

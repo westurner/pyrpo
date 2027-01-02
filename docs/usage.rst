@@ -16,7 +16,9 @@ To use pyrpo as a shell command:
 
     Options:
       -h, --help            show this help message and exit
-      -s SCAN, --scan=SCAN  Path(s) to scan for repositories
+      -s SCAN, --scan=SCAN  Path to scan, or - to read paths from stdin
+      --input-from-stdin    Read scan paths from stdin, one per line (like -s -)
+      -0, --null            Read NUL-separated paths from stdin
       -r REPORTS, --report=REPORTS
                             pip || full || status || hgsub || thg
       --thg                 Write a thg-reporegistry.xml file to stdout

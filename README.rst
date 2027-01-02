@@ -39,6 +39,7 @@ Features
 
 * Wrap and parse shell commands (largely as a reference)
 * Walk for repository directories
+* Read scan paths from standard input, separated by newlines or NULs
 * Generate reports for one or more repositories
 * Call ``hg status``, ``git status``, etc. 
 * Generate mercurial ``.hgsubs``
@@ -84,6 +85,15 @@ Scan for files::
     # Scan and print a shell report
     pyrpo -s . -r sh
     pyrpo
+
+Read one scan path per line with ``--input-from-stdin`` or ``-s -``.
+Use ``--null`` (``-0``) with ``find -print0`` for names containing newlines::
+
+    printf '%s\n' ~/projects ~/work | pyrpo --input-from-stdin -r path
+    find ~/projects -type d -name src -print0 | pyrpo -0 -s - -r status
+
+Paths from stdin are scanned in order alongside other ``-s`` arguments.
+Empty records are skipped. Empty input alone scans nothing.
 
 Generate a TortoiseHG ``thg-reporegistry.xml`` file::
 

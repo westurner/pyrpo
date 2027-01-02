@@ -1867,6 +1867,8 @@ def find_find_repos(where, ignore_error=True):
                "-regextype","posix-egrep",
                FIND_REPO_REGEXCMD[0],
                FIND_REPO_REGEXCMD[1])
+    # A scan root supplied by find -print0 can itself contain newlines.
+    cmd += ('-print0',)
     _cmd = ' '.join(cmd)
     log.debug("find_find_repos(%r) = %s" % (where, _cmd))
     kwargs = {
@@ -1875,13 +1877,14 @@ def find_find_repos(where, ignore_error=True):
         'stderr': sys.stderr,
         'stdout': subprocess.PIPE,}
     p = subprocess.Popen(cmd, universal_newlines=True, **kwargs)
+    p_stdout = p.communicate()[0]
     if p.returncode and not ignore_error:
-        p_stdout = p.communicate()[0]
         raise Exception("Subprocess return code: %d\n%r\n%r" % (
             p.returncode, cmd, p_stdout))
 
-    for l in iter(p.stdout.readline, ''):
-        path = l.rstrip()
+    for path in itersplit(p_stdout, '\0'):
+        if not path:
+            continue
         _path, _prefix = os.path.dirname(path), os.path.basename(path)
         repo = REPO_PREFIXES.get(_prefix)
         if repo is None:
@@ -2022,6 +2025,20 @@ def do_tortoisehg_report(repos, output):
     print(ET.dump(root), file=output)
 
 
+def scan_paths(paths, stream, nul=False):
+    """Expand '-' in scan order, defaulting to '.' only without options."""
+    for path in paths or ['.']:
+        if path != '-':
+            yield path
+            continue
+        records = stream.read().split('\0') if nul else stream
+        for record in records:
+            name = record if nul else record.rstrip('\r\n')
+            if name:
+                # find runs with the scan root as its working directory.
+                yield os.path.abspath(name)
+
+
 def get_option_parser():
     """
     Build an ``optparse.OptionParser`` for pyrpo commandline use
@@ -2037,7 +2054,12 @@ def get_option_parser():
                    dest='scan',
                    action='append',
                    default=[],
-                   help='Path(s) to scan for repositories')
+                   help='Path to scan, or - to read paths from stdin')
+    prs.add_option('--input-from-stdin', dest='scan',
+                   action='append_const', const='-',
+                   help='Read scan paths from stdin, one per line (like -s -)')
+    prs.add_option('-0', '--null', action='store_true', default=False,
+                   help='Read NUL-separated paths from stdin')
 
     prs.add_option('-r', '--report',
                    dest='reports',
@@ -2101,8 +2123,7 @@ def main(argv=None):
         log.setLevel(logging.ERROR)
     else:
         log.setLevel(logging.INFO)
-    if not opts.scan:
-        opts.scan = ['.']
+    opts.scan = list(scan_paths(opts.scan, sys.stdin, opts.null))
 
     if opts.colors:
         os.environ['GIT_CONFIG_PARAMETERS'] = "'color.ui=always'"
@@ -2137,9 +2158,8 @@ def main(argv=None):
                 do_tortoisehg_report(repos, output=sys.stdout)
 
         else:
-            opts.scan = '.'
             list(do_repo_report(
-                find_unique_repos(opts.scan),
+                chain(*imap(find_unique_repos, opts.scan)),
                 report='sh'))
     return 0
 
